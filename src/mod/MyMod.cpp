@@ -1,8 +1,7 @@
 #include "mod/MyMod.h"
+#include "mod/LodManager.h"
 
 #include <filesystem>
-
-#include <pl/Mod.hpp>
 
 namespace clange_me {
 
@@ -11,59 +10,78 @@ ClangeMeMod &ClangeMeMod::instance() {
     return instance;
 }
 
-ClangeMeMod::ClangeMeMod() : mSelf(*ll::mod::NativeMod::current()) {}
+ClangeMeMod::ClangeMeMod()
+    : mSelf(*ll::mod::NativeMod::current()) {}
 
 bool ClangeMeMod::load() {
     auto &self = getSelf();
     self.getLogger().debug("Loading...");
 
     std::error_code ec;
+
     std::filesystem::create_directories(self.getDataDir(), ec);
     if (ec) {
-        self.getLogger().error("Failed to create data directory {}: {}", self.getDataDir().string(),
-                               ec.message());
+        self.getLogger().error(
+            "Failed to create data directory: {}",
+            ec.message()
+        );
         return false;
     }
 
     std::filesystem::create_directories(self.getConfigDir(), ec);
     if (ec) {
-        self.getLogger().error("Failed to create config directory {}: {}",
-                               self.getConfigDir().string(), ec.message());
+        self.getLogger().error(
+            "Failed to create config directory: {}",
+            ec.message()
+        );
         return false;
     }
 
     mConfigFile.emplace();
+
     if (!mConfigFile->load()) {
         self.getLogger().warn("Failed to load typed config");
         return false;
     }
+
     mConfig = mConfigFile->value();
 
-    self.getLogger().info("Loaded {} from {}", self.getName(), self.getModDir().string());
+    self.getLogger().info(
+        "Loaded {}. Maximum LOD distance: {} chunks",
+        self.getName(),
+        mConfig.maxDistance
+    );
+
     return true;
 }
 
 bool ClangeMeMod::enable() {
     auto &self = getSelf();
     self.getLogger().debug("Enabling...");
+
     if (!mConfig.enabled) {
-        self.getLogger().info("clange_me is disabled by config");
+        self.getLogger().info("LOD is disabled by config");
         return true;
     }
 
-    self.getLogger().info("Config message: {}", mConfig.message);
+    self.getLogger().info(
+        "LOD settings loaded: Full={}, Medium={}, Low={}, Max={}",
+        mConfig.fullDetailDistance,
+        mConfig.mediumDetailDistance,
+        mConfig.lowDetailDistance,
+        mConfig.maxDistance
+    );
+
     return true;
 }
 
 bool ClangeMeMod::disable() {
     getSelf().getLogger().debug("Disabling...");
-    // Undo enable-time state here.
     return true;
 }
 
 bool ClangeMeMod::unload() {
     getSelf().getLogger().debug("Unloading...");
-    // Release load-time resources here.
     mConfigFile.reset();
     return true;
 }
